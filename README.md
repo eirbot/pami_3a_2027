@@ -140,8 +140,10 @@ python3 tools/check_strategy.py <stratégie>
 
 ## À adapter au robot
 
-- `launcher.py` et `buttons_thread.py` utilisent `RPi.GPIO` (numéros de broches Raspberry). Sur une
-  autre carte, il faut une autre bibliothèque GPIO et d'autres numéros (`gpio.pins` dans `config.json`).
+- Boutons, BAU et tirette (`launcher.py`, `buttons_thread.py`, via `gpio_opi.py` et libgpiod) : donner
+  dans `config.json` (`gpio.pins`) le nom Allwinner de chaque broche câblée, celui du schéma de brochage
+  Orange Pi (ex. `"PH9"`). `null` = pas câblé : l'entrée reste au repos (pas d'appui, tirette absente).
+  Boutons et tirette vers GND (tirage interne haut), BAU vers 3,3 V (tirage interne bas).
 - L'écran OLED n'a pas encore de code. Le signal d'état du match (couleur d'équipe, alertes), qui allait
   au bandeau LED, est gardé dans `shared.state["signal"]` pour lui.
 - `lidar.montage` (position et orientation du LiDAR), `lidar.seuil_mm` / `proche_mm` et l'encombrement dans
