@@ -1,8 +1,11 @@
-# Robot autonome (Eurobot)
+# PAMI autonome (Eurobot 2027)
 
-Code d'un robot Eurobot **entièrement autonome** : tout tourne sur la carte du robot (Raspberry Pi,
-Orange Pi Zero 2W...), sans ordinateur déporté, sans interface web et sans écran. On règle le robot
-avec les boutons et `config.json`, on le suit par la console et les LED.
+Code d'un PAMI Eurobot **entièrement autonome** : tout tourne sur la carte du robot (Orange Pi Zero 2W),
+sans ordinateur déporté ni interface web. On règle le robot avec les boutons et `config.json`, on le suit
+par la console (écran OLED à venir).
+
+Matériel : Orange Pi Zero 2W, RPLiDAR C1, ESP32, deux NEMA17 pancake pilotés par des MKS SERVO42D
+(STEP/DIR), actionneurs, boutons et tirette, écran OLED SSD1309 2,42" en SPI.
 
 Tiré du code du robot d'Eirbot (stk_robot), sans la base déportée : plus de caméra zénithale, de
 serveur web, de lien ZMQ ni d'affichage.
@@ -10,15 +13,15 @@ serveur web, de lien ZMQ ni d'affichage.
 ## Contenu
 
 - `Rasp/` : code Python qui tourne sur la carte du robot.
-  - `main_robot.py` : point d'entrée. Lance le service LED, le driver LiDAR, le matériel, l'évitement,
+  - `main_robot.py` : point d'entrée. Lance le driver LiDAR, le matériel, l'évitement,
     la stratégie et les boutons.
   - `shared.py` : état global (config, état du match, pose du robot).
-  - `taches.py` : tâches de fond (chrono du match, alerte batterie, check-list écrite dans la console).
-  - `hardware.py` : ESP moteurs et actionneurs, caméra embarquée (créés une fois au démarrage).
+  - `taches.py` : tâches de fond (chrono du match, check-list écrite dans la console).
+  - `hardware.py` : ESP moteurs et actionneurs (créés une fois au démarrage).
   - `core/` : modules purs, testés sur PC sans robot. `match_state.py` (machine d'état du match),
     `config_store.py`, `frames.py` (repères), `localisation.py` (odométrie -> repère table),
     `obstacles.py` (LiDAR -> état d'évitement),
-    `preflight.py` (check-list), `vision_geom.py` (tags ArUco de la caméra embarquée).
+    `preflight.py` (check-list).
   - `strat/` : `actions.py` (primitives : `set_pos`, `goto` en ligne droite, symétrie d'équipe, actions...),
     `main_strat.py` (lance la stratégie au départ), `strategies/*.py` (une stratégie par fichier,
     fonction `run(robot)`).
@@ -26,7 +29,6 @@ serveur web, de lien ZMQ ni d'affichage.
     `lidar_thread.py` (évitement : envoie l'état d'obstacle à l'ESP), `voir_lidar.py` (vue terminal).
   - `interface_deplacement/esp_motors.py`, `interface_actionneur/esp_actionneur.py` : liaisons série
     avec l'ESP32 (`/dev/esp`, un seul ESP pour les deux ; fusion des firmwares à faire).
-  - `Vision/aruco.py` : caméra embarquée (facultative, `camera.enabled`).
   - `config.json` : réglages du robot.
 - `ESP/` : firmware PlatformIO des ESP32 (env `Motor` : moteurs et odométrie, env `Actionneurs`).
   Protocole série des moteurs dans `ESP/src/motors/protocol.h`.
@@ -140,8 +142,8 @@ python3 tools/check_strategy.py <stratégie>
 
 - `launcher.py` et `buttons_thread.py` utilisent `RPi.GPIO` (numéros de broches Raspberry). Sur une
   autre carte, il faut une autre bibliothèque GPIO et d'autres numéros (`gpio.pins` dans `config.json`).
-- `utils/led_service.py` (bandeau LED) et `utils/sensors/ina226_reader.py` (batterie, I2C) : selon le
-  matériel présent.
+- L'écran OLED n'a pas encore de code. Le signal d'état du match (couleur d'équipe, alertes), qui allait
+  au bandeau LED, est gardé dans `shared.state["signal"]` pour lui.
 - `lidar.montage` (position et orientation du LiDAR), `lidar.seuil_mm` / `proche_mm` et l'encombrement dans
   `core/frames.py` : dimensions du robot.
 - Les stratégies de `Rasp/strat/strategies/` sont des exemples écrits pour le robot d'Eirbot.

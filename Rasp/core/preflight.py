@@ -6,9 +6,8 @@ niveau "ok" | "warn" | "err". Pas prêt = au moins un "err".
 
 Entrées :
     esp_moteurs (bool, port ouvert), esp_moteurs_age_s (depuis la dernière trame, None = jamais),
-    esp_actionneurs (bool), lidar_mode, lidar_age_s (dernier tour), tension_v, strategie (nom ou
-    None), strategie_existe (bool), equipe, tirette, test_mode, camera_embarquee (activée dans la
-    config), camera_embarquee_ok, temp_cpu, match_running.
+    esp_actionneurs (bool), lidar_mode, lidar_age_s (dernier tour), strategie (nom ou None),
+    strategie_existe (bool), equipe, tirette, test_mode, temp_cpu, match_running.
 `depart_strategie(source)` : pose du premier set_pos d'une stratégie (côté BLEUE).
 """
 
@@ -16,10 +15,6 @@ import re
 
 
 OK, WARN, ERR = "ok", "warn", "err"
-
-TENSION_ERR_V = 17.0  # alerte batterie faible (aussi taches.py)
-TENSION_WARN_V = 17.5  # avertissement, et rétablissement de l'alerte
-
 
 def _item(id_, label, niveau, detail=""):
     return {"id": id_, "label": label, "niveau": niveau, "detail": detail}
@@ -53,16 +48,6 @@ def evaluer(e):
     else:
         out.append(_item("lidar", "LiDAR", OK))
 
-    v = e.get("tension_v")
-    if v is None or v < 3.0:
-        out.append(_item("batterie", "Batterie", WARN, "pas de mesure"))
-    elif v < TENSION_ERR_V:
-        out.append(_item("batterie", "Batterie", ERR, f"{v:.1f} V : à changer"))
-    elif v < TENSION_WARN_V:
-        out.append(_item("batterie", "Batterie", WARN, f"{v:.1f} V"))
-    else:
-        out.append(_item("batterie", "Batterie", OK, f"{v:.1f} V"))
-
     strat = e.get("strategie")
     if not strat:
         out.append(_item("strategie", "Stratégie", ERR, "aucune choisie"))
@@ -85,9 +70,6 @@ def evaluer(e):
 
     if e.get("test_mode"):
         out.append(_item("test_mode", "Mode test", WARN, "pas d'arrêt à 100 s"))
-
-    if e.get("camera_embarquee") and not e.get("camera_embarquee_ok"):
-        out.append(_item("camera_emb", "Caméra embarquée", WARN, "activée mais arrêtée"))
 
     t = e.get("temp_cpu")
     if t is not None and t > 75.0:

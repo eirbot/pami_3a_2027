@@ -2,18 +2,6 @@ import psutil
 import socket
 import os
 
-# Tente d'importer le vrai capteur, sinon utilise un mode simulation
-try:
-    # Note le point devant 'sensors' : cela signifie "dans le dossier courant (utils)"
-    from .sensors.ina226_reader import INA226
-    # On tente d'initialiser (adresse I2C par défaut 0x40)
-    voltage_sensor = INA226() 
-    SENSOR_AVAILABLE = True
-except Exception as e:
-    print(f"[SYS] Capteur INA226 non détecté ({e}). Mode Simulation.")
-    voltage_sensor = None
-    SENSOR_AVAILABLE = False
-
 def get_ip():
     for target in ["8.8.8.8"]:
         try:
@@ -41,32 +29,3 @@ def get_cpu_temp():
             return str(round(int(f.read()) / 1000, 1)) + "°C"
     except:
         return "??"
-
-def get_voltage_float():
-    if SENSOR_AVAILABLE and voltage_sensor:
-        try:
-            return float(voltage_sensor.voltage)
-        except:
-            pass
-    return 12.4
-
-def get_battery_voltage():
-    """Retourne la tension réelle ou une valeur simulée avec 1 décimale fixe"""
-    if SENSOR_AVAILABLE and voltage_sensor:
-        try:
-            # lecture de l'attribut .voltage (mis à jour par le thread INA226)
-            return f"{voltage_sensor.voltage:.1f}V"
-        except:
-            return "Err V"
-    else:
-        return "12.4V"
-
-def get_battery_current():
-    """Retourne le courant réel ou une valeur simulée en float"""
-    if SENSOR_AVAILABLE and voltage_sensor:
-        try:
-            return float(voltage_sensor.current)
-        except:
-            return 0.0
-    else:
-        return 0.50 # Simu

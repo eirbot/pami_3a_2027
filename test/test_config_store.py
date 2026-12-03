@@ -29,7 +29,7 @@ class TestConfigStore(unittest.TestCase):
         store = ConfigStore(self.path)
         self.assertEqual(store.get("team"), "BLEUE")
         self.assertIs(store.get("test_mode"), False)
-        self.assertIs(store.get("camera.enabled"), True)
+        self.assertEqual(store.get("lidar.seuil_mm"), 550)
 
     def test_valeur_invalide_corrigee_au_chargement(self):
         self.write({"team": "ROUGE", "lidar_mode": "MATCH", "autre": 42})
@@ -40,16 +40,16 @@ class TestConfigStore(unittest.TestCase):
 
     def test_update_valide_et_enregistre(self):
         store = ConfigStore(self.path)
-        changed = store.update({"team": "JAUNE", "camera.enabled": False})
-        self.assertEqual(changed, {"team": "JAUNE", "camera.enabled": False})
+        changed = store.update({"team": "JAUNE", "lidar.seuil_mm": 600})
+        self.assertEqual(changed, {"team": "JAUNE", "lidar.seuil_mm": 600})
         saved = self.read()
         self.assertEqual(saved["team"], "JAUNE")
-        self.assertIs(saved["camera"]["enabled"], False)
+        self.assertEqual(saved["lidar"]["seuil_mm"], 600)
 
     def test_update_dict_imbrique(self):
         store = ConfigStore(self.path)
-        store.update({"camera": {"enabled": False}})
-        self.assertIs(store.get("camera.enabled"), False)
+        store.update({"lidar": {"seuil_mm": 500}})
+        self.assertEqual(store.get("lidar.seuil_mm"), 500)
 
     def test_update_refuse_tout_ou_rien(self):
         store = ConfigStore(self.path)

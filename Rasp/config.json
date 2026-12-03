@@ -1,33 +1,5 @@
 {
-    "audio": {
-        "enabled": true,
-        "tracks": {
-            "end": "outro.mp3",
-            "intro": "intro.mp3",
-            "match": "match_loop.mp3"
-        },
-        "volume": 0.8
-    },
     "avoidance": true,
-    "camera": {
-        "enabled": true,
-        "resolution": [1640, 1232],
-        "fps": 10,
-        "affichage": [820, 616],
-        "rotation_180": true,
-        "tuning": "imx219_noir.json",
-        "champ_horizontal_deg": 62.2,
-        "intrinseques": null,
-        "montage": {"x": 0, "y": 0, "z": 300, "lacet": 0, "tangage": 20, "roulis": 0},
-        "prise": {"distance_mm": 300},
-        "aruco": {
-            "dictionnaire": "DICT_4X4_50",
-            "echelle": 0.5,
-            "tags": {
-                "13": {"taille_mm": 50, "orientation": "vertical", "z": null}
-            }
-        }
-    },
     "gpio": {
         "pins": {
             "BACK": 23,
@@ -38,9 +10,6 @@
             "UP": 17
         },
         "use_buttons": true
-    },
-    "leds": {
-        "luminosite": 0.1
     },
     "lidar": {
         "baudrate": 460800,

@@ -5,7 +5,7 @@ qui les valide et les enregistre. Pur Python, sans dépendance matérielle
 (testable sur PC, cf. test/test_config_store.py).
 
 - Les clés connues (SCHEMA) sont typées et validées ; les autres sont gardées telles quelles.
-- Clés imbriquées acceptées en notation pointée : "camera.enabled".
+- Clés imbriquées acceptées en notation pointée : "lidar.seuil_mm".
 - Écriture atomique (fichier temporaire + rename) : un arrêt brutal ne laisse pas
   un config.json à moitié écrit.
 - `data` est un dict modifié en place : les modules qui gardent une référence
@@ -63,11 +63,8 @@ SCHEMA = {
     "static_strat":   (None, _str_or_none),
     "test_mode":      (False, _bool),
     "lidar_mode":     ("MATCH", _one_of("OFF", "MATCH", "HOMOLOGATION")),
-    "music_enabled":  (True, _bool),
-    "leds_enabled":   (True, _bool),
-    "camera.enabled": (True, _bool),
-    "audio.volume":   (0.8, _number(0, 1)),
-    "leds.luminosite": (0.1, _number(0, 1)),  # luminosité du bandeau DotStar (curseur Debug : 100 % = 0,5)
+    "lidar.seuil_mm": (550, _number(0, 5000)),   # évitement : obstacle à ralentir
+    "lidar.proche_mm": (420, _number(0, 5000)),  # évitement : obstacle à arrêter
 }
 
 
@@ -95,7 +92,7 @@ def _set_path(d, dotted, value):
 
 
 def _flatten(prefix, value, out):
-    """{"camera": {"enabled": True}} -> {"camera.enabled": True} (pour valider un dict imbriqué)."""
+    """{"lidar": {"seuil_mm": 500}} -> {"lidar.seuil_mm": 500} (pour valider un dict imbriqué)."""
     if isinstance(value, dict) and any(k.startswith(prefix + ".") for k in SCHEMA):
         for k, v in value.items():
             _flatten(f"{prefix}.{k}", v, out)

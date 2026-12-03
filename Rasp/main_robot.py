@@ -35,13 +35,12 @@ class RobotEffects:
         return hardware.esp, hardware.actionneurs
 
     def led(self, cmd):
-        shared.send_led_cmd(cmd)
+        shared.signal(cmd)
 
     def on_match_start(self):
         _, actionneurs = self._hw()
         if actionneurs:
             actionneurs.debloquer()  # le match précédent a pu les bloquer (fin à 100 s / STOP)
-        shared.send_led_cmd("PLAY:match_start")
         telemetry.start()  # boîte noire du match (logs/telemetry/)
 
     def on_match_end(self, reason):
@@ -52,10 +51,6 @@ class RobotEffects:
                 esp.stop_robot()
             if actionneurs:
                 actionneurs.bloquer()
-        if shared.state.get("music_enabled") and shared.audio:
-            shared.audio.stop()
-            shared.audio.play("end")
-        shared.send_led_cmd("MATCH_STOP")
         telemetry.stop()
 
     def on_stop(self):
@@ -75,42 +70,35 @@ class RobotEffects:
 # --- MAIN ---
 if __name__ == "__main__":
     print("--- ROBOT 2026 : Démarrage ---")
-    
-    led_process = None
+
     try:
-        # 0. Tâches de fond : chrono du match (fin à 100 s), batterie, check-list
+        # 0. Tâches de fond : chrono du match (fin à 100 s), check-list
         print("[MAIN] 1. Lancement des tâches de fond...")
         from taches import background_loop
         threading.Thread(target=background_loop, daemon=True, name="Taches").start()
 
-        # 1. Service LED
-        led_script = os.path.join(os.path.dirname(__file__), 'utils', 'led_service.py')
-        if os.path.exists(led_script):
-            print(f"[MAIN] 2. Lancement du service LED : {led_script}")
-            led_process = subprocess.Popen([sys.executable, led_script], preexec_fn=shared.die_with_parent)
-        
         # 2. Driver LiDAR C++
         lidar_cpp = os.path.join(os.path.dirname(__file__), 'LiDAR', 'lidar_udp.cpp')
         lidar_bin = os.path.join(os.path.dirname(__file__), 'LiDAR', 'lidar_udp')
         if _lidar_bin_a_recompiler(lidar_bin, lidar_cpp):
-            print("[MAIN] 3. Compilation du driver LiDAR C++...")
+            print("[MAIN] 2. Compilation du driver LiDAR C++...")
             subprocess.run(["g++", "-O3", lidar_cpp, "-o", lidar_bin], check=True)
             
         shared.lidar_bin = lidar_bin
         
         # On ne lance le LiDAR physiquement que si le mode initial n'est pas OFF
         if shared.state.get("lidar_mode", "OFF") != "OFF":
-            print("[MAIN] 4. Lancement du service LiDAR UDP...")
+            print("[MAIN] 3. Lancement du service LiDAR UDP...")
             shared.lidar_process = subprocess.Popen([lidar_bin], preexec_fn=shared.die_with_parent)
         else:
-            print("[MAIN] 4. LiDAR configuré sur OFF par défaut. Lancement physique différé.")
+            print("[MAIN] 3. LiDAR configuré sur OFF par défaut. Lancement physique différé.")
         
         # Effets matériels de la machine d'état du match
         shared.match.effects = RobotEffects()
 
-        # 3. Matériel (ESP moteurs + actionneurs, caméra) et évitement. Un seul RobotActions,
+        # 3. Matériel (ESP moteurs + actionneurs) et évitement. Un seul RobotActions,
         #    partagé par le LiDAR et la stratégie.
-        print("[MAIN] 5. Démarrage du matériel et du thread d'évitement...")
+        print("[MAIN] 4. Démarrage du matériel et du thread d'évitement...")
         hardware.start(shared.cfg)
         from strat.actions import RobotActions
         from LiDAR.lidar_thread import LidarCollisionThread
@@ -122,30 +110,21 @@ if __name__ == "__main__":
         collision_thread.start()
 
         # 4. Stratégie
-        print("[MAIN] 6. Lancement Thread Stratégie...")
+        print("[MAIN] 5. Lancement Thread Stratégie...")
         strat_thread = threading.Thread(target=strat_loop, args=(robot_instance,), daemon=True)
         strat_thread.start()
         
         # 5. Boutons
-        print("[MAIN] 7. Lancement Thread Boutons...")
+        print("[MAIN] 6. Lancement Thread Boutons...")
         from buttons_thread import run_buttons_loop
         btn_thread = threading.Thread(target=run_buttons_loop, daemon=True)
         btn_thread.start()
 
         # (Le chrono est géré par shared.match.tick(), appelé par les tâches de fond)
 
-        # Laisser le service LED démarrer avant la couleur d'équipe
-        time.sleep(1)
-
-        # --- UPDATE LED INITIALE (Couleur Equipe) ---
-        # Ne pas écraser si on a une alerte tirette en cours
+        # Signal initial : couleur d'équipe, sauf alerte tirette en cours
         if shared.state.get('tirette_msg') != "REMOVE_TO_RESET":
-            print(f"[MAIN] Application de la couleur d'équipe : {shared.state['team']}")
             shared.match.show_team_color(force=True)
-        else:
-             print("[MAIN] Alerte Tirette active, on ne force pas la couleur d'équipe.")
-             # On renvoie la commande car le service LED n'était peut-être pas prêt lors du thread boutons
-             shared.send_led_cmd("ANIM:BLINK:255,100,0,350")
 
         # Pas d'écran : le thread principal attend (Ctrl+C ou SIGTERM de stop.sh pour arrêter)
         print("[MAIN] Robot prêt.")
@@ -157,14 +136,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"\n[MAIN] Erreur critique : {e}")
     finally:
-        if led_process:
-            print("[MAIN] Arrêt du service LED...")
-            led_process.terminate()
-            try:
-                led_process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                led_process.kill()
-        
         if shared.lidar_process:
             print("[MAIN] Arrêt du capteur LiDAR (C++)...")
             shared.lidar_process.terminate()

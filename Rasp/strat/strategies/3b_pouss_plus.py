@@ -4,7 +4,6 @@ METADATA={"name":"3b_pouss_plus"}
 def run(robot: RobotActions):
     print("Start 3b_pouss_plus")
     robot.set_pos(148, 1149, 0)
-    robot.play_sound("match_loop.mp3")
     robot.goto(700, 1250, 0)
     robot.goto(900, 1250, 0)
     robot.pousse_kapla()
@@ -19,6 +18,5 @@ def run(robot: RobotActions):
     robot.goto(1800, 300, 90)
     robot.goto(1500, 600, 90)
     robot.goto(1200, 1100, 180)
-    robot.play_sound("outro.mp3")
     
     print("End")

@@ -1,7 +1,7 @@
 """Test d'intégration du code robot SANS matériel.
 
 On importe les vrais modules (shared, strat.main_strat, main_robot) avec de faux modules
-pour le matériel absent du PC (ESP, caméra, GPIO, psutil), puis on déroule des matchs
+pour le matériel absent du PC (ESP, GPIO, psutil), puis on déroule des matchs
 complets par les mêmes chemins de code qu'en vrai : machine d'état du match (appelée par les
 boutons et la tirette), thread de stratégie, effets (moteurs, actionneurs).
 """
@@ -67,16 +67,10 @@ def install_fakes():
         return m
 
     module("psutil", cpu_percent=lambda *a, **k: 0.0)
-    module("cv2")
     module("interface_deplacement")
     module("interface_deplacement.esp_motors", ESPMotors=FakeESPMotors)
     module("interface_actionneur")
     module("interface_actionneur.esp_actionneur", ESPActionneurs=FakeActionneurs)
-
-    class FakeCam:
-        def __init__(self, *a, **k):
-            raise RuntimeError("pas de caméra en test")
-    module("utils.sensors.camera_libcamera", LibCamera=FakeCam)
 
 
 STRAT_SOURCE = '''
@@ -95,8 +89,7 @@ class TestIntegrationRobot(unittest.TestCase):
         with open(os.path.join(RASP, "config.json"), encoding="utf-8") as f:
             cfg = json.load(f)
         cfg.update({"team": "BLEUE", "strat_mode": "STATIC", "static_strat": "test_integration",
-                    "test_mode": False, "music_enabled": False,
-                    "audio": {**cfg.get("audio", {}), "enabled": False}})
+                    "test_mode": False})
         with open(cfg_path, "w", encoding="utf-8") as f:
             json.dump(cfg, f)
         os.environ["ROBOT_CONFIG"] = cfg_path
@@ -185,19 +178,17 @@ class TestIntegrationRobot(unittest.TestCase):
         for key in ("fsm_state", "team", "strat_id", "timer_str", "tirette"):
             self.assertIn(key, snap)
 
-    def test_6_luminosite_enregistree(self):
-        """Luminosité : envoyée au service LED ET gardée dans la config (relue au redémarrage)."""
-        sent = []
-        original = self.shared.send_led_cmd
-        self.shared.send_led_cmd = sent.append
-        try:
-            self.shared.update_config({"leds.luminosite": 0.35})
-            _, err = self.shared.update_config({"leds.luminosite": 3.0})   # hors 0..1 : refusée
-        finally:
-            self.shared.send_led_cmd = original
-        self.assertEqual(sent, ["BRIGHTNESS:0.350"])
+    def test_6_seuil_lidar_enregistre(self):
+        """Seuil d'évitement : validé et gardé dans la config (relu au redémarrage)."""
+        self.shared.update_config({"lidar.seuil_mm": 600})
+        _, err = self.shared.update_config({"lidar.seuil_mm": -5})   # hors 0..5000 : refusé
         self.assertIsNotNone(err)
-        self.assertAlmostEqual(self.shared.cfg["leds"]["luminosite"], 0.35)
+        self.assertEqual(self.shared.cfg["lidar"]["seuil_mm"], 600)
+
+    def test_7_signal_garde_pour_l_ecran(self):
+        """Le signal d'état du match (ex-LED) est gardé dans state["signal"]."""
+        self.shared.match.show_team_color(force=True)
+        self.assertTrue(str(self.shared.state["signal"]).startswith("COLOR:"))
 
 if __name__ == "__main__":
     unittest.main()

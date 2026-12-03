@@ -169,33 +169,20 @@ def install_fakes():
             import psutil  # noqa: F401
         except ImportError:
             _module("psutil", cpu_percent=lambda *a, **k: 0.0)
-    if "cv2" not in sys.modules:
-        try:
-            import cv2  # noqa: F401
-        except ImportError:
-            _module("cv2")
     _module("interface_deplacement")
     _module("interface_deplacement.esp_motors", ESPMotors=FakeESPMotors)
     _module("interface_actionneur")
     _module("interface_actionneur.esp_actionneur", ESPActionneurs=FakeActionneurs)
 
-    class NoCamera:
-        def __init__(self, *a, **k):
-            raise RuntimeError("pas de caméra en simulation")
-    _module("utils.sensors.camera_libcamera", LibCamera=NoCamera)
 
-
-def prepare_config(source=None, son=False):
-    """Copie de Rasp/config.json (ou `source`), LiDAR et caméra coupés, dans un dossier temporaire.
-    Son coupé par défaut (tests, check_strategy) : `son=True` pour l'entendre."""
+def prepare_config(source=None):
+    """Copie de Rasp/config.json (ou `source`), LiDAR coupé, dans un dossier temporaire."""
     tmp = tempfile.mkdtemp(prefix="robot_sim_")
     path = os.path.join(tmp, "config.json")
     shutil.copy(source or os.path.join(RASP, "config.json"), path)
     with open(path, encoding="utf-8") as f:
         cfg = json.load(f)
-    cfg.update({"lidar_mode": "OFF", "music_enabled": False,
-                "audio": {**cfg.get("audio", {}), "enabled": bool(son)},
-                "camera": {**cfg.get("camera", {}), "enabled": False}})
+    cfg.update({"lidar_mode": "OFF"})
     with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=4)
     return path
@@ -231,12 +218,11 @@ def main():
     parser.add_argument("--strat", help="stratégie (défaut : static_strat de la config)")
     parser.add_argument("--equipe", choices=("BLEUE", "JAUNE"), help="équipe (défaut : celle de la config)")
     parser.add_argument("--speed", type=float, help="vitesse simulée en mm/s (défaut : 600)")
-    parser.add_argument("--son", action="store_true", help="jouer les sons (coupés par défaut)")
     args = parser.parse_args()
     if args.speed:
         FakeESPMotors.speed_mm_s = args.speed
 
-    config_path = prepare_config(args.config, son=args.son)
+    config_path = prepare_config(args.config)
     print(f"[SIM] Config de simulation : {config_path}")
     shared = start_robot(config_path)
     changes = {"test_mode": True}   # le match s'arrête à la fin de la stratégie (pas d'attente des 100 s)

@@ -9,9 +9,9 @@ from core.preflight import ERR, OK, WARN  # noqa: E402
 
 PRET = {
     "esp_moteurs": True, "esp_moteurs_age_s": 0.05, "esp_actionneurs": True,
-    "lidar_mode": "MATCH", "lidar_age_s": 0.1, "tension_v": 22.1,
+    "lidar_mode": "MATCH", "lidar_age_s": 0.1,
     "strategie": "3b_pouss_plus", "strategie_existe": True, "equipe": "BLEUE", "tirette": "ARMED",
-    "camera_embarquee": True, "camera_embarquee_ok": True, "temp_cpu": 55.0,
+    "temp_cpu": 55.0,
 }
 
 
@@ -35,11 +35,6 @@ class TestPreflight(unittest.TestCase):
         self.assertEqual(niveaux({**PRET, "lidar_age_s": 5.0})["lidar"], ERR)
         self.assertEqual(niveaux({**PRET, "lidar_mode": "HOMOLOGATION"})["lidar"], WARN)
 
-    def test_batterie(self):
-        self.assertEqual(niveaux({**PRET, "tension_v": 16.5})["batterie"], ERR)
-        self.assertEqual(niveaux({**PRET, "tension_v": 17.2})["batterie"], WARN)
-        self.assertEqual(niveaux({**PRET, "tension_v": 0.0})["batterie"], WARN)
-
     def test_strategie(self):
         self.assertEqual(niveaux({**PRET, "strategie": None})["strategie"], ERR)
         self.assertEqual(niveaux({**PRET, "strategie_existe": False})["strategie"], ERR)
@@ -50,8 +45,8 @@ class TestPreflight(unittest.TestCase):
         self.assertEqual(niveaux({**PRET, "tirette": "TRIGGERED", "match_running": True})["tirette"], OK)
 
     def test_avertissements(self):
-        n = niveaux({**PRET, "test_mode": True, "camera_embarquee_ok": False, "temp_cpu": 80.0})
-        self.assertEqual((n["test_mode"], n["camera_emb"], n["temp_cpu"]), (WARN,) * 3)
+        n = niveaux({**PRET, "test_mode": True, "temp_cpu": 80.0})
+        self.assertEqual((n["test_mode"], n["temp_cpu"]), (WARN,) * 2)
         self.assertTrue(preflight.pret(preflight.evaluer({**PRET, "test_mode": True})))
 
     def test_depart_strategie(self):
