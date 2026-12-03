@@ -29,10 +29,10 @@ constexpr int32_t STEPS_PER_REV = MOTOR_FULL_STEPS_PER_REV * MICROSTEPS;
 // appelait « gauche » le moteur des broches 16/4 et inversait la formule
 // d'odométrie (« Inversion L/R ») ; ici les noms sont justes et la formule standard.
 // Sur les deux moteurs, pas > 0 = la roue fait avancer le robot.
-constexpr uint8_t PIN_STEP_RIGHT = 16;
-constexpr uint8_t PIN_DIR_RIGHT = 4;
-constexpr uint8_t PIN_STEP_LEFT = 19;
-constexpr uint8_t PIN_DIR_LEFT = 18;
+constexpr uint8_t PIN_STEP_RIGHT = 26;
+constexpr uint8_t PIN_DIR_RIGHT = 25;
+constexpr uint8_t PIN_STEP_LEFT = 33;
+constexpr uint8_t PIN_DIR_LEFT = 32;
 // Sens : true = la broche DIR à l'état haut fait avancer la roue (comme l'ancien
 // firmware). Une roue qui part à l'envers se corrige ici, sans toucher aux drivers.
 constexpr bool DIR_HIGH_FORWARD_RIGHT = true;

@@ -1,7 +1,6 @@
 """Actions de haut niveau appelées par les stratégies : déplacements en ligne droite avec symétrie
 d'équipe (l'ESP s'arrête seul devant un obstacle LiDAR), actions de jeu. Le matériel vient de hardware.py
 (None en simulation : chaque action le tolère)."""
-import math
 import time
 
 import hardware
@@ -14,7 +13,6 @@ MANUEL_RELANCES_S = 20.0  # GoTo hors match bloqué par un obstacle : abandon ap
 class RobotActions:
     def __init__(self):
         self.base_pos = None  # première pose set_pos (côté BLEUE), pour GoBase
-        self.approche_reussie = False
 
     @property
     def is_yellow(self):
@@ -87,53 +85,6 @@ class RobotActions:
         if not success:
             shared.evenement("goto_annule", x=round(real_x), y=round(real_y))
         return success
-
-    # --- Caméra embarquée : se placer face à un tag (pierres 2027) ---------------------------
-    def aligner_tag(self, ids=(13,), distance_mm=None, essais=3, tolerance_mm=10.0, tolerance_deg=3.0,
-                    recul_mm=150.0, manual=False):
-        """Se met face au tag le plus proche vu par la caméra embarquée, son point de référence à
-        distance_mm de la face (défaut : camera.prise.distance_mm). Mesure à l'arrêt (médiane), petit
-        GoTo, puis nouvelle mesure, jusqu'à `essais` fois. Si le décalage latéral est grand, recule
-        d'abord (le robot ne se déplace pas de côté) puis revient dans l'axe du tag.
-        Renvoie la dernière mesure (PoseTag, repère robot) si aligné, sinon None ; robot.approche_reussie."""
-        self.approche_reussie = False
-        if distance_mm is None:
-            distance_mm = float(shared.cfg.get("camera", {}).get("prise", {}).get("distance_mm", 300.0))
-        vision = hardware.vision
-        if vision is None:
-            print("[VISION] Caméra embarquée absente : alignement impossible")
-            return None
-        tag = None
-        for _ in range(int(essais)):
-            self._check_abort(manual=manual)
-            tag = vision.mesurer(ids=list(ids), n=5, timeout=1.5)
-            if tag is None:
-                print(f"[VISION] Tag {list(ids)} non vu")
-                shared.evenement("tag_non_vu", ids=list(ids))
-                return None
-            pose = shared.loc.pose()
-            ex, ey, ecap = tag.point_devant(distance_mm)      # cible, repère robot
-            ok = (abs(ey) < tolerance_mm and abs(ex) < tolerance_mm and abs(tag.ecart_angle) < tolerance_deg)
-            print(f"[VISION] Tag {tag.id} : à {tag.distance:.0f} mm, latéral {tag.y:+.0f} mm, angle {tag.ecart_angle:+.1f}°"
-                  f" -> correction ({ex:+.0f}, {ey:+.0f}, {ecap:+.1f}°)")
-            shared.evenement("tag", id=tag.id, x=round(tag.x), y=round(tag.y), angle=round(tag.ecart_angle, 1))
-            if ok or pose is None:
-                break
-            tx, ty, tcap = tag.vers_table(*pose)
-            fx = tx + distance_mm * math.cos(math.radians(tcap))
-            fy = ty + distance_mm * math.sin(math.radians(tcap))
-            fcap = frames.normalize_deg(tcap + 180.0)
-            if abs(ey) > 3 * tolerance_mm:
-                rx = tx + (distance_mm + recul_mm) * math.cos(math.radians(tcap))
-                ry = ty + (distance_mm + recul_mm) * math.sin(math.radians(tcap))
-                self.goto(rx, ry, fcap, manual=manual, real=True)
-            self.goto(fx, fy, fcap, manual=manual, real=True)
-        else:
-            tag = vision.mesurer(ids=list(ids), n=5, timeout=1.5)
-        if tag is not None:
-            ex, ey, _ = tag.point_devant(distance_mm)
-            self.approche_reussie = abs(ey) < 2 * tolerance_mm and abs(tag.ecart_angle) < 2 * tolerance_deg
-        return tag if self.approche_reussie else None
 
     def set_speed(self, vx, vtheta):
         """Consigne de vitesse pour contrôle joystick."""
@@ -216,17 +167,6 @@ class RobotActions:
                 break
             time.sleep(0.5)
         self.GoBase()
-
-    def play_animation(self, anim_name):
-        self._check_abort()
-        print(f"[ACTION] Playing Animation: {anim_name}")
-        shared.send_led_cmd(f"PLAY:{anim_name}")
-
-    def play_sound(self, sound_name):
-        self._check_abort()
-        print(f"[ACTION] Playing Sound: {sound_name}")
-        shared.audio.play(sound_name)
-
 
     def cmd_actionneurs(self, command_string=None, act1=None, act2=None, act3=None, act4=None):
         """

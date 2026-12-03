@@ -6,7 +6,7 @@ ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )/.." >/dev/null 2>&1 && pwd )"
 cd "$ROOT"
 FAIL=0
 
-# Env uv du dépôt (pyproject.toml : numpy, OpenCV) si uv est installé, sinon python3 système
+# Env uv du dépôt (pyproject.toml) si uv est installé, sinon python3 système
 if command -v uv >/dev/null 2>&1; then PY="uv run --quiet python"; else PY="python3"; fi
 
 echo "=== Python (test/) ==="

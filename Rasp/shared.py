@@ -1,21 +1,14 @@
 import os
-import json
-import socket
 import time
 from collections import deque
 
-import hardware
-from utils import AudioManager
 from core.config_store import ConfigError, ConfigStore
-from core.match_state import MatchError, MatchState, TEAM_COLORS
+from core.match_state import MatchError, MatchState
 from core.localisation import Localisation
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # ROBOT_CONFIG : autre fichier de config (tests, simulation)
 CONFIG_PATH = os.environ.get("ROBOT_CONFIG", os.path.join(BASE_DIR, "config.json"))
-AUDIO_DIR = os.path.join(BASE_DIR, "audio")
-
-if not os.path.exists(AUDIO_DIR): os.makedirs(AUDIO_DIR)
 
 strategies_list = {}
 
@@ -27,9 +20,7 @@ cfg = config_store.data
 robot = None          # RobotActions unique (créé par main_robot.py) : commandes hors stratégie
 sys_info = {}         # santé du robot (taches.py, 1 Hz) : CPU, tension, check-list
 
-# Sons (lance un lecteur externe à la demande : rien n'est ouvert ici). Le reste du matériel
-# (ESP, caméra) est démarré par hardware.start(), appelé par main_robot.py.
-audio = AudioManager(cfg.get("audio", {}))
+# Le matériel (ESP) est démarré par hardware.start(), appelé par main_robot.py.
 
 # LiDAR partagé
 lidar_bin = None
@@ -52,11 +43,10 @@ lidar_process = None
 state = {
     "config": cfg,
     "lidar_mode": cfg.get("lidar_mode", "MATCH"),
-    "music_enabled": cfg.get("music_enabled", True),
-    "leds_enabled": cfg.get("leds_enabled", True),
+    "signal": None,  # dernier signal d'état du match (couleur d'équipe, alerte...), cf. signal()
 }
 
-# Les effets matériels (LED, moteurs, actionneurs, son) sont branchés par main_robot.py
+# Les effets matériels (signal d'état, moteurs, actionneurs) sont branchés par main_robot.py
 match = MatchState(state, config_store)
 
 # Pose du robot (repère table), recopiée de la localisation à chaque trame odométrie
@@ -97,17 +87,10 @@ def set_known_pose(x, y, theta, odo_pose=None):
     loc.reset((x, y, theta), odo_pose, t=t)
     robot_pos.update({'x': x, 'y': y, 'theta': theta})
 
-def send_led_cmd(cmd):
-    if not state["leds_enabled"]: return
-    try:
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        sock.sendto(cmd.encode(), "/tmp/ledsock")
-        sock.close()
-    except: pass
-
-def team_color_cmd():
-    """Commande LED de la couleur de l'équipe courante."""
-    return TEAM_COLORS.get(state.get("team"), TEAM_COLORS["BLEUE"])
+def signal(cmd):
+    """Signal d'état du match ("COLOR:0,0,255", "ANIM:BLINK:255,100,0,350"...), envoyé par
+    core/match_state.py. Plus de bandeau LED : gardé dans state["signal"] pour l'écran OLED."""
+    state["signal"] = cmd
 
 def update_config(new_cfg):
     """Modification de config (bouton, stratégie) : validée, enregistrée,
@@ -128,33 +111,8 @@ def update_config(new_cfg):
         cur[parts[-1]] = value
     state["config"] = cfg
 
-    # 2. Mode LiDAR
+    # Mode LiDAR (équipe, stratégie, mode test : gérés par match.apply_config)
     if "lidar_mode" in new_cfg:
         state["lidar_mode"] = new_cfg["lidar_mode"]
-        
-    # 4. Musique
-    if "music_enabled" in new_cfg:
-        state["music_enabled"] = new_cfg["music_enabled"]
-        
-    # 5. LEDs activées, luminosité (enregistrée : relue par led_service.py au démarrage)
-    if "leds_enabled" in new_cfg:
-        state["leds_enabled"] = new_cfg["leds_enabled"]
-    if "luminosite" in new_cfg.get("leds", {}):
-        send_led_cmd(f"BRIGHTNESS:{new_cfg['leds']['luminosite']:.3f}")
-        
-        
-    # (équipe, stratégie, mode test : gérés par match.apply_config)
-
-    # 9. Volume Audio
-    if "audio" in new_cfg:
-        try:
-            audio.load_config(cfg.get('audio', {}))
-        except Exception as e:
-            print(f"[CONFIG] Erreur rechargement audio : {e}")
-            
-    # 10. Caméra embarquée
-    if "camera" in new_cfg:
-        cam_info = new_cfg["camera"]
-        hardware.set_camera_enabled(cam_info.get("enabled", True) if isinstance(cam_info, dict) else bool(cam_info))
 
     return changed, None

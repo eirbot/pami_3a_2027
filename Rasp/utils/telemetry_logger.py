@@ -3,9 +3,9 @@ Démarrée / arrêtée par main_robot.py avec le match.
 
 logs/telemetry/match_<date>.jsonl, une ligne JSON par enregistrement :
   {"type": "entete", "debut": heure, "equipe", "strategie", "lidar_montage": {...}}
-  {"type": "f", "t": temps de match (s), "x", "y", "th", "fsm", "v", "i", "obs": état d'évitement,
+  {"type": "f", "t": temps de match (s), "x", "y", "th", "fsm", "obs": état d'évitement,
    "sig": incertitude de la pose (mm), "lidar": [[x, y], ...] (une image sur deux)}       10 Hz
-  {"type": "e", "t": temps de match, "k": goto | goto_annule | tag | ..., ...}  événements de
+  {"type": "e", "t": temps de match, "k": goto | goto_annule | ..., ...}  événements de
    stratégie (shared.evenement), dans l'ordre.
 """
 
@@ -17,7 +17,6 @@ import time
 from datetime import datetime
 
 import shared
-from utils.system_info import get_battery_current, get_voltage_float
 
 KEEP_FILES = 30
 
@@ -75,7 +74,6 @@ class TelemetryLogger:
         p = shared.robot_pos
         f = {"type": "f", "t": round(t_match, 2), "x": round(p["x"], 1), "y": round(p["y"], 1),
              "th": round(p["theta"], 1), "fsm": shared.state.get("fsm_state"),
-             "v": round(get_voltage_float() or 0.0, 2), "i": get_battery_current(),
              "obs": shared.state.get("obstacle_type", 0), "sig": round(shared.loc.sigma()[0], 1)}
         if n % 2 == 0 and now - shared.lidar_points_t < 0.3:
             f["lidar"] = [list(pt) for pt in shared.lidar_points]
