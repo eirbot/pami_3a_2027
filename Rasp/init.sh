@@ -7,7 +7,7 @@ VENV_DIR="$PROJECT_DIR/.venv"
 
 echo "[1/6] Mise à jour du système..."
 sudo apt update -y
-sudo apt install -y python3-pip python3-venv git g++
+sudo apt install -y python3-pip python3-venv python3-libgpiod git g++
 
 echo "[2/6] Vérification de la structure du projet..."
 sudo mkdir -p "$PROJECT_DIR/systemd"

@@ -6,33 +6,15 @@ import os
 import random
 import shared
 import hardware
+from gpio_opi import BAS, HAUT, Entree
 
-# Try Importing GPIO (Mock if not available)
-try:
-    import RPi.GPIO as GPIO
-    MOCK_GPIO = False
-except ImportError:
-    print("[BUTTONS] RPi.GPIO non trouvé. Mode simulation (MOCK).")
-    MOCK_GPIO = True
-    class MockGPIO:
-        BOARD = "BOARD"
-        IN = "IN"
-        OUT = "OUT"
-        PUD_UP = "PUD_UP"
-        PUD_DOWN = "PUD_DOWN"
-        def setmode(self, mode): pass
-        def setup(self, pin, mode, pull_up_down=None): pass
-        def input(self, pin): return 1 # Default HIGH (Pull-up)
-        def cleanup(self): pass
-    GPIO = MockGPIO()
-
-# === CONFIGURATION PINS (BOARD MODE) ===
-PIN_TEAM   = 11
-PIN_STRAT  = 13
-# PIN_REBOOT = 15 # A ne pas utiliser, il est utilisé par launcher.py
-PIN_INIT   = 16
-PIN_BAU    = 18
-PIN_TIRETTE= 22
+# === ENTRÉES (broches dans config.json : gpio.pins, nom Allwinner ex. "PH9", null = pas câblée) ===
+PIN_TEAM   = "TEAM"
+PIN_STRAT  = "STRAT"
+# START : utilisé par launcher.py (lance / arrête le robot)
+PIN_INIT   = "INIT"
+PIN_BAU    = "BAU"
+PIN_TIRETTE= "TIRETTE"
 
 # Tirette Logic Configuration
 # User says "inverted" -> Assuming Active Low (Switch to GND) with Pull-Up.
@@ -57,35 +39,25 @@ class ButtonsThread:
         self.DEBOUNCE_THRESH = 3 # ticks (at 20Hz approx)
 
     def setup(self):
-        if not MOCK_GPIO:
-            GPIO.setmode(GPIO.BOARD)
-            
-            # Group 1: Buttons 1-4 (Direct -> Internal Pull-UP -> Active LOW)
-            # Switch connects Pin to GND. Default=1, Pressed=0.
-            pins_active_low = [PIN_TEAM, PIN_STRAT, PIN_INIT]
-            for p in pins_active_low:
-                GPIO.setup(p, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-                
-            # Group 2: BAU (External Pull-Down -> Active HIGH)
-            GPIO.setup(PIN_BAU, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
-
-            # Group 3: Tirette (Active Low - User Inverted)
-            GPIO.setup(PIN_TIRETTE, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-                
-            print(f"[BUTTONS] Configured - Low: {pins_active_low}, BAU High, Tirette Low")
+        pins = shared.cfg.get("gpio", {}).get("pins", {})
+        # Boutons et tirette vers GND (tirage haut, appui = 0) ; BAU vers 3,3 V (tirage bas, appui = 1)
+        tirages = {PIN_TEAM: HAUT, PIN_STRAT: HAUT, PIN_INIT: HAUT, PIN_BAU: BAS, PIN_TIRETTE: HAUT}
+        self.entrees = {}
+        for nom, tirage in tirages.items():
+            try:
+                self.entrees[nom] = Entree(pins.get(nom), tirage)
+            except Exception as e:
+                print(f"[BUTTONS] {nom} ({pins.get(nom)}) inutilisable : {e}")
+                self.entrees[nom] = Entree(None, tirage)
+        cablees = [n for n, e in self.entrees.items() if e.cablee]
+        print(f"[BUTTONS] Entrées câblées : {cablees or 'aucune (gpio.pins vides ou libgpiod absente)'}")
 
     def loop(self):
         self.setup()
         print("[BUTTONS] Thread démarré (Mode corrected).")
         
-        # Initialize last states after setup
-        # Note: If Tirette is inserted (Closed), default read is 1.
-        self.last_states = {
-             PIN_TEAM: 1, PIN_STRAT: 1, PIN_INIT: 1, # Pull-UP default 1
-             PIN_BAU: 0, PIN_TIRETTE: 0 # Pull-DOWN default 0
-        }
-        if not MOCK_GPIO:
-             for p in [PIN_BAU, PIN_TIRETTE]: self.last_states[p] = GPIO.input(p)
+        # États de départ lus sur les entrées (niveau de repos pour celles pas câblées)
+        self.last_states = {p: e.lire() for p, e in self.entrees.items()}
 
         # --- ÉTAT INITIAL DE LA TIRETTE ---
         # Présente au démarrage : il faudra la retirer avant de pouvoir armer (core/match_state.py)
@@ -106,15 +78,15 @@ class ButtonsThread:
 
             time.sleep(0.05) 
 
-        if not MOCK_GPIO:
-            GPIO.cleanup()
+        for e in self.entrees.values():
+            e.fermer()
 
     def check_button(self, pin, callback, active_low=True):
         """ Detects Press. 
             If active_low=True:  Falling Edge (1->0).
             If active_low=False: Rising Edge (0->1).
         """
-        val = GPIO.input(pin)
+        val = self.entrees[pin].lire()
         
         if val != self.last_states[pin]:
             # print(f"[DEBUG] Pin {pin} raw change -> {val}") # Debug pour voir si le bouton réagit
@@ -134,7 +106,7 @@ class ButtonsThread:
 
     def check_switch_active_high(self, pin, name):
         """ Handles State Changes for Active High switches (0=Open, 1=Closed/3.3V) """
-        val = GPIO.input(pin)
+        val = self.entrees[pin].lire()
         
         if val != self.last_states[pin]:
             self.counters[pin] += 1

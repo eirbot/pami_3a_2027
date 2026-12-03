@@ -2,12 +2,12 @@
     "avoidance": true,
     "gpio": {
         "pins": {
-            "BACK": 23,
-            "DOWN": 27,
-            "SELECT": 22,
-            "START": 5,
-            "STOP": 6,
-            "UP": 17
+            "START": null,
+            "TEAM": null,
+            "STRAT": null,
+            "INIT": null,
+            "BAU": null,
+            "TIRETTE": null
         },
         "use_buttons": true
     },

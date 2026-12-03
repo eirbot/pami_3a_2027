@@ -1,10 +1,9 @@
-import RPi.GPIO as GPIO
+import json
 import os
 import time
 import subprocess
 
-# PIN correspondant au Bouton 3 (PIN_REBOOT dans buttons_thread.py)
-PIN_BUTTON_3 = 15  # Mode BOARD
+from gpio_opi import HAUT, Entree
 
 # Chemin vers les scripts
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -64,16 +63,16 @@ def toggle_robot():
     """Lance ou arrête le robot selon son état actuel."""
     # Petit délai pour éviter les rebonds résiduels
     time.sleep(0.05)
-    if GPIO.input(PIN_BUTTON_3) != 0:
+    if bouton.lire() != 0:
         return
 
-    print("[LAUNCHER] Bouton 3 détecté !")
+    print("[LAUNCHER] Bouton START détecté !")
     
     if get_robot_status():
         print("[LAUNCHER] Le robot tourne déjà -> Arrêt...")
         subprocess.run(["/bin/bash", STOP_SCRIPT])
     else:
-        start_robot("bouton 3")
+        start_robot("bouton START")
 
 
 def autostart_after_update():
@@ -89,11 +88,23 @@ def autostart_after_update():
     if not get_robot_status():
         start_robot("relance après mise à jour")
 
-# Configuration GPIO
-GPIO.setmode(GPIO.BOARD)
-GPIO.setup(PIN_BUTTON_3, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+# Bouton START (config.json : gpio.pins.START, nom Allwinner ex. "PH9" ; null = pas câblé)
+try:
+    with open(os.path.join(BASE_DIR, "config.json"), encoding="utf-8") as f:
+        PIN_START = json.load(f).get("gpio", {}).get("pins", {}).get("START")
+except (OSError, ValueError) as e:
+    print(f"[LAUNCHER] config.json illisible ({e}) : pas de bouton START")
+    PIN_START = None
+try:
+    bouton = Entree(PIN_START, HAUT, consommateur="launcher")
+except Exception as e:
+    print(f"[LAUNCHER] Bouton START ({PIN_START}) inutilisable : {e}")
+    bouton = Entree(None, HAUT)
 
-print(f"[LAUNCHER] Service prêt. Écoute sur le PIN {PIN_BUTTON_3} (Bouton 3).")
+if bouton.cablee:
+    print(f"[LAUNCHER] Service prêt. Écoute du bouton START sur {PIN_START}.")
+else:
+    print("[LAUNCHER] Service prêt. Pas de bouton START câblé : lancer le robot avec ./exec.sh.")
 print(f"[LAUNCHER] Script Exec: {EXEC_SCRIPT}")
 print(f"[LAUNCHER] Script Stop: {STOP_SCRIPT}")
 autostart_after_update()
@@ -104,7 +115,7 @@ DEBOUNCE_THRESH = 3
 
 try:
     while True:
-        val = GPIO.input(PIN_BUTTON_3)
+        val = bouton.lire()
         if val != last_val:
             debounce_counter += 1
             if debounce_counter >= DEBOUNCE_THRESH:
@@ -117,4 +128,4 @@ try:
         time.sleep(0.05)
 except KeyboardInterrupt:
     print("[LAUNCHER] Arrêt du service.")
-    GPIO.cleanup()
+    bouton.fermer()
